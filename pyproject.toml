@@ -1,0 +1,12 @@
+[project]
+name = "doc-cleanup"
+version = "0.1.0"
+description = "Separate paper from ink on scanned pages, and upscale them with deconvolution"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "numpy>=2.5.4",
+    "opencv-python-headless>=5.0.0.93",
+    "pillow>=13.0.0",
+    "pyside6-essentials>=6.8,<7",
+]

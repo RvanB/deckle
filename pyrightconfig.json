@@ -1,0 +1,21 @@
+{
+  "typeCheckingMode": "basic",
+  "reportMissingImports": true,
+  "exclude": [
+    "**/__pycache__/**/*",
+    "**/*.pyc",
+    "**/*.pyo"
+  ],
+  "reportUnusedCallResult": false,
+  "reportMissingTypeStubs": false,
+  "reportUnknownVariableType": false,
+  "reportUnknownParameterType": false,
+  "reportUnknownMemberType": false,
+  "reportUnknownLambdaType": false,
+  "reportUnknownArgumentType": false,
+  "reportMissingParameterType": false,
+  "reportExplicitAny": false,
+  "reportAny": false,
+  "venv": ".venv",
+  "venvPath": "/Users/rvan/projects/doc-cleanup/"
+}
