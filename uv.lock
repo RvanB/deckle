@@ -3,9 +3,9 @@ revision = 5
 requires-python = ">=3.12"
 
 [[package]]
-name = "doc-cleanup"
+name = "deckle"
 version = "0.1.0"
-source = { virtual = "." }
+source = { editable = "." }
 dependencies = [
     { name = "numpy" },
     { name = "opencv-python-headless" },

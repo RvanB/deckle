@@ -5,8 +5,9 @@ Tools for cleaning and enlarging scanned book pages.
 ## The app
 
 ```sh
-uv run python document_cleaner_gui.py scan.png      # edit one image
-uv run python document_cleaner_gui.py scans/        # browse a folder
+uv sync                     # once: install Deckle and its commands
+uv run deckle scan.png      # edit one image
+uv run deckle scans/        # browse a folder
 ```
 
 The window has two modes, switched in the toolbar: **Library** (**L**) to
@@ -112,7 +113,7 @@ upscaling, and the ink layers can be switched on and off across all pages at
 once. Layer files and traces need Separate color as an image's last filter;
 other images skip them, and the summary lists which. Progress names the image
 and step, and **Cancel** stops after the current step. Batch runs
-(`pipeline.py`) call the same filter functions as the editor, and a test
+(`deckle/stack/pipeline.py`) call the same filter functions as the editor, and a test
 checks that both give identical pixels for the same stack.
 
 ### Editor
@@ -175,7 +176,7 @@ fraction of the page, so it stays valid when an earlier filter changes the
 resolution. The comparison applies the same geometry to the original so the
 two still line up.
 
-Correct paper uses `flatten_paper` and `pick_inks` from `separate.py` in the
+Correct paper uses `flatten_paper` and `pick_inks` from `deckle/imaging/separate.py` in the
 background. It estimates the paper color and divides it out, then (with
 **Automatic ink selection** on) keeps the marks it recognizes as print and makes
 everything else exactly white. Turn **Automatic ink selection** off to keep the
@@ -238,21 +239,14 @@ image instead of rebuilding every tile. Wheel zoom stays under the pointer, and
 comparison updates keep the current view. Image processing still uses the existing
 NumPy/OpenCV/Pillow functions.
 
-| File | Job |
+The code is in `src/deckle/`, in four parts. Only `ui/` uses Qt.
+
+| Folder | Job |
 | --- | --- |
-| `document_cleaner_gui.py` | Launch Deckle |
-| `document_cleaner_stack.py` | The main window: editor, filter stack and modes |
-| `library_view.py` | The library: folder grid, paste, render and export jobs |
-| `recipe.py` | Stacks as data, recipe files and the `.deckle` folder |
-| `stage_store.py` | Each filter's stored result, for reopening |
-| `pipeline.py` | Run a stack without the window, for batches |
-| `crop_stage.py`, `median_stage.py`, `external_edit.py` | Filter cards |
-| `document_cleaner_qt.py` | Upscale, denoise, deblur, paper and brush filter cards |
-| `qt_canvas.py` | Tiled, zoomable image views |
-| `document_core.py`, `document_filters.py` | Image operations shared by the filters |
-| `document_export.py`, `pdf_export.py`, `vector_trace.py` | PNG, SVG and PDF export, and tracing |
-| `separate.py` | Paper and ink separation (also a command-line tool) |
-| `upscale.py`, `jpeg_cleanup.py` | Upscaling, deblurring and JPEG cleanup (`upscale.py` is also a command-line tool) |
+| `ui/` | The main window (`main_window.py`), the library (`library.py`), image canvases, the export dialog, and one file per filter card in `ui/cards/` |
+| `stack/` | The filter stack as data (`recipe.py`), the `.deckle` folder and stored stages (`store.py`), and running a stack without the window (`pipeline.py`) |
+| `imaging/` | The pixel operations behind the filters: paper and inks (`separate.py`), upscaling and deblurring (`upscale.py`), straightening, median, tracing and external-edit overlays |
+| `export/` | PNG and SVG files (`files.py`) and print PDFs (`pdf.py`) |
 
 ## Install
 
@@ -262,10 +256,10 @@ Requires Python 3.12 or newer. With [uv](https://docs.astral.sh/uv/):
 uv sync
 ```
 
-## separate.py: paper and inks
+## deckle-separate: paper and inks
 
 ```sh
-uv run python separate.py scan.jpg -o out
+uv run deckle-separate scan.jpg -o out
 ```
 
 For each scan it writes into the output folder (default: a `separated` folder next to the scan):
@@ -294,10 +288,10 @@ ink's color is read from its solid interiors and not from soft edges, and every 
 assigned to the ink it fits best. Each ink layer is normalized so its densest part is
 100% of the ink's color.
 
-## upscale.py: enlarge without changing scan blur
+## deckle-upscale: enlarge without changing scan blur
 
 ```sh
-uv run python upscale.py page.png --factor 2
+uv run deckle-upscale page.png --factor 2
 ```
 
 Enlarges the page without removing blur already present in the scan. Bicubic is
@@ -327,5 +321,5 @@ error. Neither error score alone establishes that fine details look right.
 ## Tests
 
 ```sh
-uv run python -m unittest
+uv run python -m unittest discover -s tests
 ```
