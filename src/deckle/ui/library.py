@@ -30,6 +30,7 @@ from deckle.export.files import EXPORT_KINDS, LAYER_KINDS, export_bundle, planne
 from deckle.export.pdf import OMIT, RASTER, VECTOR, PdfDocument, PdfOptions
 from deckle.stack.pipeline import Canceled, load_image, run_recipe
 from deckle.imaging.trace import TraceSettings
+from deckle.ui import theme
 from deckle.stack.recipe import (LABELS, RECIPE_SUFFIX, STORE_LOCK, Recipe, image_dpi,
                                  is_image, load_recipe, make_preview, paste_steps, preview_key,
                                  read_sidecar, save_recipe, write_sidecar)
@@ -74,10 +75,10 @@ def stack_summary(recipe: Recipe | None) -> str:
     for index, step in enumerate(recipe.steps, 1):
         line = f"{index}. {LABELS[step.kind]}"
         if step.kind == "crop" and step.settings.get("auto"):
-            line += " <span style='color:gray'>(detected per image)</span>"
+            line += f" <span style='color:{theme.color('dim')}'>(detected per image)</span>"
         note = step.hand_edit_note()
         if note:
-            line += f"<br><span style='color:#b36b00'>&nbsp;&nbsp;⚠ {note}</span>"
+            line += f"<br><span style='color:{theme.color('warning')}'>&nbsp;&nbsp;⚠ {note}</span>"
         lines.append(line)
     return "<br>".join(lines)
 
@@ -109,7 +110,8 @@ class PasteDialog(QDialog):
                 any_note = True
                 label = QLabel(f"⚠ {note}")
                 label.setWordWrap(True)
-                label.setStyleSheet("color: #b36b00; margin-left: 22px;")
+                label.setObjectName("warning")
+                label.setContentsMargins(22, 0, 0, 0)
                 step_layout.addWidget(label)
         layout.addWidget(steps)
         if any_note:
@@ -501,6 +503,10 @@ class LibraryView(QWidget):
     def _recipe_of(self, path: Path) -> Recipe | None:
         item = self.items.get(path)
         return item.data(Qt.ItemDataRole.UserRole + 1) if item is not None else None
+
+    def restyle(self) -> None:
+        """Redraw text that carries theme colours (after a theme change)."""
+        self._selection_changed()
 
     def _selection_changed(self) -> None:
         paths = self.selected_paths()

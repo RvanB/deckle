@@ -161,7 +161,7 @@ class ExportDialog(QDialog):
                        QImage.Format.Format_RGB888).copy()
         label = QLabel()
         label.setPixmap(QPixmap.fromImage(image))
-        label.setStyleSheet("QLabel { border: 1px solid #c7cbd1; background: white; padding: 4px; }")
+        label.setObjectName("preview")
         return label
 
     def _browse(self) -> None:

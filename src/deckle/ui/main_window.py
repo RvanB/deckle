@@ -11,8 +11,9 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageOps
 from PySide6.QtCore import QEvent, QTimer, Qt
-from PySide6.QtGui import QAction, QActionGroup, QKeySequence
+from PySide6.QtGui import QAction, QActionGroup, QColor, QKeySequence
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QComboBox, QFileDialog, QFrame,
+                               QGraphicsDropShadowEffect,
                                QHBoxLayout, QLabel, QMainWindow, QMenu,
                                QDialog, QInputDialog, QMessageBox, QProgressBar, QPushButton,
                                QScrollArea, QSizePolicy, QSplitter, QStackedWidget,
@@ -22,6 +23,7 @@ from deckle.ui.cards.brush import BrushStage
 from deckle.ui.cards.processing import DeblurStage, DenoiseStage, UpscaleStage
 from deckle.ui.export_dialog import ExportDialog
 from deckle.ui.cards.paper import PaperStage
+from deckle.ui import theme
 from deckle.ui.canvas import labeled_view
 from deckle.imaging.core import paper_prepare, paper_select, process_image, white_under_mask
 from deckle.export.files import compose_final, export_bundle, planned_paths
@@ -58,25 +60,63 @@ CARD_WIDTH = 320
 FINAL = "final"  # Comparison point that follows the end of the stack.
 
 
-class ProgressPopup(QDialog):
+class ProgressPopup(QFrame):
     """Names the current step and shows progress while the stack runs.
 
-    A plain dialog rather than QProgressDialog: that class starts a timer when
-    it is created and shows itself after minimumDuration (4 s), even if
-    nothing is running and hide() was called.
+    Drawn inside the window, floating over the bottom of the image area, so it
+    moves with the window and can never fall behind it. Not QProgressDialog:
+    that class starts a timer when it is created and shows itself after
+    minimumDuration (4 s), even if nothing is running and hide() was called.
     """
 
-    def __init__(self, parent: QWidget):
-        super().__init__(parent)
-        self.setWindowTitle("Processing image")
-        self.setWindowModality(Qt.WindowModality.NonModal)
-        self.setMinimumWidth(380)
+    MARGIN = 24     # Gap between the panel and the bottom of the image area.
+
+    def __init__(self, host: QWidget):
+        super().__init__(host)
+        self.setObjectName("progressOverlay")
+        self.setFixedWidth(380)
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(16, 12, 16, 14)
+        layout.setSpacing(6)
+        self.title = QLabel()
+        self.title.setObjectName("cardTitle")
+        layout.addWidget(self.title)
         self.label = QLabel()
         self.label.setWordWrap(True)
         layout.addWidget(self.label)
         self.bar = QProgressBar()
+        self.bar.setTextVisible(False)
+        self.bar.setFixedHeight(6)
         layout.addWidget(self.bar)
+        shadow = QGraphicsDropShadowEffect(self)
+        shadow.setBlurRadius(24)
+        shadow.setOffset(0, 4)
+        shadow.setColor(QColor(0, 0, 0, 120))
+        self.setGraphicsEffect(shadow)
+        host.installEventFilter(self)
+        self.hide()
+
+    def setWindowTitle(self, title: str) -> None:
+        self.title.setText(title)
+
+    def windowTitle(self) -> str:
+        return self.title.text()
+
+    def showEvent(self, event) -> None:
+        self._place()
+        self.raise_()
+        super().showEvent(event)
+
+    def eventFilter(self, obj, event) -> bool:
+        if obj is self.parentWidget() and event.type() == QEvent.Type.Resize:
+            self._place()
+        return False
+
+    def _place(self) -> None:
+        host = self.parentWidget()
+        self.adjustSize()
+        self.move((host.width() - self.width()) // 2,
+                  max(0, host.height() - self.height() - self.MARGIN))
 
     def labelText(self) -> str:
         return self.label.text()
@@ -271,9 +311,11 @@ class MainWindow(QMainWindow):
         bottom = QHBoxLayout(self.filter_panel)
         bottom.setContentsMargins(8, 6, 8, 8)
         side = QVBoxLayout()
-        title = QLabel("<b>Filters</b>")
+        title = QLabel("FILTERS")
+        title.setObjectName("sectionTitle")
         side.addWidget(title)
         explain = QLabel("Each filter receives the result of the one to its left.")
+        explain.setObjectName("note")
         explain.setWordWrap(True)
         side.addWidget(explain)
         self.add_button = QPushButton("+ Add filter")
@@ -320,26 +362,9 @@ class MainWindow(QMainWindow):
         self.vertical_splitter.setStretchFactor(0, 3)
         self.vertical_splitter.setStretchFactor(1, 2)
         QTimer.singleShot(0, lambda: self.vertical_splitter.setSizes([580, 320]))
-        self.setStyleSheet("""
-            QPushButton#addFilter { background: #1768c4; color: white;
-                border: 1px solid #1459a8; border-radius: 5px;
-                padding: 8px 12px; font-weight: 600; }
-            QPushButton#addFilter:hover { background: #0f58ad; }
-            QPushButton#addFilter:disabled { background: #b7c0cc;
-                border-color: #b7c0cc; color: #f7f7f7; }
-            QFrame#filterCard { border: 1px solid rgba(128, 128, 128, 110);
-                border-radius: 8px; background: rgba(128, 128, 128, 22); }
-            QFrame#filterCard[selected="true"] { border: 2px solid #1768c4;
-                background: rgba(23, 104, 196, 30); }
-            QLabel#cardTitle { font-weight: 600; }
-            QLabel#note { color: palette(mid); }
-            QPushButton#modeButton { padding: 3px 12px; }
-            QPushButton#modeButton:checked { background: #1768c4; color: white;
-                border: 1px solid #1459a8; border-radius: 4px; }
-        """)
         self._build_menu()
         self._build_mode_bar()
-        self.processing_dialog = ProgressPopup(self)
+        self.processing_dialog = ProgressPopup(top)
         self._rebuild_cards(-1)
         self.poll_timer = QTimer(self)
         self.poll_timer.timeout.connect(self._poll)
@@ -386,6 +411,22 @@ class MainWindow(QMainWindow):
         view.addSeparator()
         self.library_action = self._action(view, "Library", "L", self.show_library)
         self.editor_action = self._action(view, "Editor", "D", self.show_editor)
+        view.addSeparator()
+        themes = view.addMenu("Theme")
+        theme_group = QActionGroup(self)
+        self.theme_actions: dict[str, QAction] = {}
+        for name, label in theme.LABELS.items():
+            action = self._action(themes, label, None, lambda checked=False, n=name: self.set_theme(n))
+            action.setCheckable(True)
+            action.setChecked(name == theme.current())
+            theme_group.addAction(action)
+            self.theme_actions[name] = action
+
+    def set_theme(self, name: str) -> None:
+        theme.apply(QApplication.instance(), name)
+        theme.remember(name)
+        self.theme_actions[name].setChecked(True)
+        self.library.restyle()
 
     def _build_mode_bar(self) -> None:
         bar = self.addToolBar("Mode")
@@ -1632,7 +1673,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="an image to edit, or a folder to open in the library")
     args = parser.parse_args(argv)
     app = QApplication.instance() or QApplication(sys.argv[:1])
-    window = MainWindow(args.image)
+    theme.apply(app)
+    window = MainWindow(args.image.resolve() if args.image else None)
     window.show()
     return app.exec()
 
